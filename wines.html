@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="index,follow">
+  <link rel="stylesheet" href="concept-1/style.css">
+  <link rel="stylesheet" href="editions.css?v=page-headings">
+  <script defer src="concept-1/wines.js"></script>
+  <script defer src="wine-archive.js"></script>
+  <script defer src="bottle-frames.js"></script>
+  <script defer src="concept-1/app.js"></script>
+  <title>와인 컬렉션 | 뱅베</title>
+  <meta name="description" content="뱅베가 소개해 온 와인을 와인명, 생산자, 산지, 품종으로 검색하세요.">
+  <meta property="og:title" content="와인 컬렉션 | 뱅베">
+  <meta property="og:description" content="뱅베가 소개해 온 와인을 와인명, 생산자, 산지, 품종으로 검색하세요.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="뱅베 | Vin V">
+  <meta property="og:image" content="https://vinv-kr.github.io/media/glass-table-hero-final.jpg">
+  <meta property="og:url" content="https://vinv-kr.github.io/wines.html">
+  <link rel="canonical" href="https://vinv-kr.github.io/wines.html">
+</head>
+<body class="edition edition-3 page-wines">
+<header class="edition-header"><nav aria-label="메인 메뉴"><a href="./" class="nav-brand" aria-label="Vin V 홈"><img class="brand-wordmark" src="media/wordmark.png" alt="Vin V" width="850" height="162" fetchpriority="high" decoding="sync"></a><div class="edition-links">
+<a href="about.html">ABOUT</a><a href="specialty.html">SPECIALTY</a><a href="wines.html">WINES</a>
+<a href="events.html">EVENTS</a><a href="contact.html">CONTACT</a></div></nav></header>
+<main>
+<section class="catalog standalone" data-catalog>
+  <h1 lang="en">WINES</h1>
+  <form class="wine-search" role="search" lang="en">
+    <label class="sr" for="wine-query">Search wines</label>
+    <div class="wine-search-field">
+      <input id="wine-query" type="search" name="q" placeholder="Search wines" aria-controls="wine-results">
+      <button type="button" class="wine-search-clear" hidden>Clear</button>
+    </div>
+    <div class="wine-search-feedback">
+      <p class="wine-search-status" role="status"></p>
+      <a class="wine-search-all" href="wines.html" hidden>All wines</a>
+    </div>
+  </form>
+  <div class="bottles" id="wine-results"></div>
+  <nav class="pagination" aria-label="와인 페이지"></nav>
+</section>
+</main>
+<footer><a href="gallery.html">Wine Gallery</a><a href="https://www.instagram.com/vinv.kr/">Instagram ↗</a><a href="mailto:vinv@vinv.kr">vinv@vinv.kr</a></footer>
+</body>
+</html>
