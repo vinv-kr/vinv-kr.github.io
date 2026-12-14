@@ -717,3 +717,9 @@ video.specialty-photo {
   .editorial { grid-template-columns: 1fr; gap: 25px; }
   .contact-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Preserve the official product descriptions and maker stories. */
+.official-wine-text { white-space: pre-line; }
+.official-wine-sections section + section { margin-top: 28px; }
+.official-wine-image { display: block; max-width: 100%; height: auto; margin: 20px 0; }
+.official-wine-reference { display: block; margin: 10px 0; overflow-wrap: anywhere; }

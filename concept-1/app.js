@@ -65,6 +65,10 @@ function observeMotion(scope = document, showInView = false) {
 
 const selectionKey = params.get('selection');
 const selection = typeof galleryWineSelections !== 'undefined' ? galleryWineSelections.get(selectionKey) : undefined;
+const resolveWineId = id => typeof officialWineAliases === 'undefined'
+  ? String(id) : officialWineAliases.get(String(id)) || String(id);
+const findWine = id => wines.find(wine => String(wine.id) === resolveWineId(id))
+  || (typeof legacyWineEntries === 'undefined' ? undefined : legacyWineEntries.get(String(id)));
 
 if (catalog) {
   const bottles = catalog.querySelector('.bottles');
@@ -73,7 +77,9 @@ if (catalog) {
   const cardFrames = typeof wineCardFrames === 'undefined' ? null : wineCardFrames;
   const perPage = 12;
   const fromHome = Boolean(catalog.id);
-  const availableWines = selection ? selection.ids.map(id => wines.find(wine => wine.id === id)).filter(Boolean) : wines;
+  const homeWines = fromHome && typeof legacyWineEntries !== 'undefined'
+    ? Array.from(legacyWineEntries.keys()).map(findWine).filter(Boolean) : wines;
+  const availableWines = selection ? selection.ids.map(findWine).filter(Boolean) : homeWines;
   let query = search ? params.get('q')?.trim() ?? '' : '';
   const normalize = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
     .normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -83,7 +89,7 @@ if (catalog) {
 
   function bottleImage(wine) {
     const image = `<img src="${new URL(wine.image, assetRoot)}" alt="" loading="lazy">`;
-    const frame = cardFrames?.get(wine.id);
+    const frame = wine.official ? null : cardFrames?.get(wine.id);
     if (!frame) return image;
     const [scale, top, center] = frame;
     return `<div class="bottle-portrait" style="--bottle-scale:${scale}; --bottle-top:${top}%; --bottle-center:${center}%">${image}</div>`;
@@ -178,7 +184,7 @@ if (catalog) {
 }
 
 if (detail) {
-  const wine = wines.find(item => String(item.id) === params.get('id'));
+  const wine = findWine(params.get('id'));
   const page = Number.parseInt(params.get('page'), 10) || 1;
   const backParams = new URLSearchParams({ page });
   const query = params.get('q');
@@ -189,7 +195,10 @@ if (detail) {
     detail.innerHTML = '<div><h1>Wine Not Found</h1><a href="wines.html">View All Wines →</a></div>';
   } else {
     document.title = `${wine.ko} · Vin V`;
-    const fields = [['WINE MAKER', wine.maker || wine.en.split(',')[0]], ['REGION', wine.region], ['GRAPE', wine.grape], ['VINTAGE', wine.vintage]];
+    const fields = wine.fields?.length
+      ? wine.fields.map(field => [field.label, field.value])
+      : [['WINE MAKER', wine.maker || wine.en.split(',')[0]], ['REGION', wine.region], ['GRAPE', wine.grape]];
+    if (wine.vintage && !fields.some(([label]) => label.toUpperCase() === 'VINTAGE')) fields.push(['VINTAGE', wine.vintage]);
     const notes = wine.notes || [];
     const wineFacts = fields.filter(([, value]) => value)
       .map(([label, value]) => `<dt>${label}</dt><dd>${escapeHtml(value)}</dd>`).join('');
@@ -197,6 +206,14 @@ if (detail) {
     const title = `<h1>${escapeHtml(wine.ko)}<span lang="en">${escapeHtml(wine.en)}</span></h1>`;
     const photo = `<figure><img src="${new URL(wine.image, assetRoot)}" alt="${escapeHtml(wine.en)}"></figure>`;
     const paragraphs = notes.map(note => `<p>${escapeHtml(note)}</p>`).join('');
+    const sourceSections = wine.sections?.map(section => {
+      const heading = section.heading ? `<h2>${escapeHtml(section.heading)}</h2>` : '';
+      const body = section.paragraphs.map(text => `<p class="official-wine-text">${escapeHtml(text)}</p>`).join('');
+      const images = section.images.map(image => `<img class="official-wine-image" src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}" loading="lazy">`).join('');
+      const links = section.links.map(link => `<a class="official-wine-reference" href="${escapeHtml(link.url)}">${escapeHtml(link.text || link.url)}</a>`).join('');
+      return `<section>${heading}${body}${images}${links}</section>`;
+    }).join('');
+    const morePhotos = wine.images?.slice(1).map(src => `<img class="official-wine-image" src="${escapeHtml(src)}" alt="${escapeHtml(wine.en)}" loading="lazy">`).join('') || '';
     const officialLink = wine.url ? `<a href="${escapeHtml(wine.url)}">Official Wine Information ↗</a>` : '';
 
     const notesHeading = notes.length || !detail.closest('.edition-3') ? '<h2>ABOUT THIS WINE</h2>' : '';
@@ -206,7 +223,7 @@ if (detail) {
         ${backLink}${title}
         <div class="facts">
           <dl>${wineFacts}</dl>
-          <section>${notesHeading}${paragraphs}${officialLink}</section>
+          <div class="official-wine-sections">${sourceSections || `<section>${notesHeading}${paragraphs}</section>`}${morePhotos}${officialLink}</div>
         </div>
       </div>`;
   }
