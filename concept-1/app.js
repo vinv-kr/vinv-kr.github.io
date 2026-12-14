@@ -1,4 +1,13 @@
 const assetRoot = new URL('assets/', document.currentScript.src);
+// Official product pages reuse a different wine's photograph for these IDs.
+// Use the archived Vin V photographs whose bottle labels match the product.
+const correctedWineImages = new Map([
+  ['745', '../../media/wine-archive/X-0245.webp'],
+  ['746', '../../media/wine-archive/PPT-0135.webp'],
+  ['747', '../../media/wine-archive/X-0241.webp'],
+  ['1203', '../../media/wine-archive/PPT-0467.webp'],
+]);
+const wineImage = wine => correctedWineImages.get(String(wine.id)) || wine.image;
 const catalog = document.querySelector('[data-catalog]');
 const detail = document.querySelector('[data-detail]');
 const editionMotion = document.body.matches('.edition-3:not(.page-specialty)');
@@ -88,7 +97,7 @@ if (catalog) {
   )) : [];
 
   function bottleImage(wine) {
-    const image = `<img src="${new URL(wine.image, assetRoot)}" alt="" loading="lazy">`;
+    const image = `<img src="${new URL(wineImage(wine), assetRoot)}" alt="" loading="lazy">`;
     const frame = wine.official ? null : cardFrames?.get(wine.id);
     if (!frame) return image;
     const [scale, top, center] = frame;
@@ -204,7 +213,7 @@ if (detail) {
       .map(([label, value]) => `<dt>${label}</dt><dd>${escapeHtml(value)}</dd>`).join('');
     const backLink = `<a class="back" href="${backUrl}">← Back to Wines</a>`;
     const title = `<h1>${escapeHtml(wine.ko)}<span lang="en">${escapeHtml(wine.en)}</span></h1>`;
-    const photo = `<figure><img src="${new URL(wine.image, assetRoot)}" alt="${escapeHtml(wine.en)}"></figure>`;
+    const photo = `<figure><img src="${new URL(wineImage(wine), assetRoot)}" alt="${escapeHtml(wine.en)}"></figure>`;
     const paragraphs = notes.map(note => `<p>${escapeHtml(note)}</p>`).join('');
     const sourceSections = wine.sections?.map(section => {
       const heading = section.heading ? `<h2>${escapeHtml(section.heading)}</h2>` : '';
