@@ -41,6 +41,24 @@ DETAIL = r"""() => {
     }
     fields.push({label: text(h), value: values.join('\n')});
   }
+  const rawFacts = Array.from(document.querySelectorAll('#prod_goods_form .fr-view'))
+    .map(text).sort((a, b) => b.length - a.length)[0] || '';
+  if (!fields.length) {
+    const labels = ['WINE MAKER', 'REGION', 'GRAPE'];
+    const lines = rawFacts.split(/\n+/).map(s => s.trim()).filter(Boolean);
+    for (let i = 0; i < lines.length; i++) {
+      const label = lines[i].replace(/:$/, '').trim().toUpperCase();
+      if (!labels.includes(label)) continue;
+      let values = [], j = i + 1;
+      while (j < lines.length && !labels.includes(lines[j].replace(/:$/, '').trim().toUpperCase())) values.push(lines[j++]);
+      fields.push({label, value: values.join('\n')});
+      i = j - 1;
+    }
+    if (!fields.length) for (const line of lines) {
+      const korean = line.match(/^(지역|품종|생산자)\s*[:：]\s*(.+)$/);
+      if (korean) fields.push({label: korean[1], value: korean[2]});
+    }
+  }
   // Imweb renders two nodes with this ID; the first can be an empty mobile shell.
   const body = Array.from(document.querySelectorAll('#prod_detail_body'))
     .sort((a, b) => b.innerText.trim().length - a.innerText.trim().length)[0];
@@ -67,7 +85,7 @@ DETAIL = r"""() => {
   const photos = Array.from(document.querySelectorAll('#main-image, .prod_image img'));
   const images = Array.from(new Set([main?.currentSrc || main?.src, ...photos.map(i => i.currentSrc || i.src)]
     .filter(s => s && !s.includes('placeholder'))));
-  return {ko: names[0] || '', en: names.slice(1).join(' '), fields, sections, images,
+  return {rawFacts, ko: names[0] || '', en: names.slice(1).join(' '), fields, sections, images,
     sourceText: text(body), title: text(title)};
 }"""
 
@@ -93,8 +111,13 @@ def normalize(value):
 def vintage(name):
     # A volume or a descriptive year inside parentheses must not become a vintage.
     name = re.sub(r"\([^)]*\)", "", name)
-    years = re.findall(r"(?<!\d)(?:19|20)\d{2}(?!\d)|\bNV\b", name, re.I)
-    return years[-1].upper() if years else ""
+    if re.search(r"\bNV\b", name, re.I):
+        return "NV"
+    years = re.findall(r"(?<!\d)(?:19|20)\d{2}(?:\s*[/&+~-]\s*(?:(?:19|20)\d{2}|\d{2}))*(?!\d)", name)
+    if years:
+        return years[-1]
+    short_blend = re.search(r"(?<!\d)\d{2}/\d{2}(?!\d)\s*$", name)
+    return short_blend[0].strip() if short_blend else ""
 
 
 def previous_wines():
@@ -118,14 +141,18 @@ def aliases_for(old, records):
         volumes = re.findall(r"\d+\s*(?:ml|[lL])|매그넘|더블매그넘|Magnum", name, re.I)
         return (normalize(w["en"]), vintage(name), tuple(normalize(v) for v in volumes))
     index = defaultdict(list)
+    korean_index = defaultdict(list)
     for w in records:
         index[identity(w)].append(w["id"])
+        korean_index[(normalize(w["ko"]), identity(w)[2])].append(w["id"])
     official_ids = {str(w["id"]) for w in records}
     result, unresolved = {}, []
     for w in old:
         if str(w["id"]) in official_ids:
             continue
-        candidates = index[identity(w)]
+        english = index[identity(w)]
+        korean = korean_index[(normalize(w["ko"]), identity(w)[2])]
+        candidates = sorted(set(english) & set(korean)) if english and korean else english or korean
         if len(candidates) == 1:
             result[str(w["id"])] = candidates[0]
         else:
@@ -192,7 +219,7 @@ async def collect_details(browser, listing):
                             b => b.innerText.trim().length > 0 || b.querySelector('img'));
                     }""", timeout=25000)
                     record = await page.evaluate(DETAIL)
-                    if not record["ko"] or not record["en"] or not record["images"] or not record["sections"]:
+                    if not record["ko"] or not record["images"] or not record["sections"]:
                         raise RuntimeError(f"Incomplete product {ident}")
                     reconstructed = ''.join(s['heading'] + ''.join(s['paragraphs']) for s in record['sections'])
                     if ''.join(reconstructed.split()) != ''.join(record['sourceText'].split()):
@@ -202,8 +229,9 @@ async def collect_details(browser, listing):
                             "links": [i for s in record['sections'] for i in s['links']]}]
                     record.update(id=ident, url=item["url"], official=True)
                     fields = {f["label"].upper(): f["value"] for f in record["fields"]}
-                    record.update(maker=fields.get("WINE MAKER", ""), region=fields.get("REGION", ""),
-                                  grape=fields.get("GRAPE", ""), vintage=vintage(record["ko"]))
+                    record.update(maker=fields.get("WINE MAKER", fields.get("생산자", "")),
+                                  region=fields.get("REGION", fields.get("지역", "")),
+                                  grape=fields.get("GRAPE", fields.get("품종", "")), vintage=vintage(record["ko"]))
                     write_json(cached, record)
                     print(f"Detail {ident}: {record['ko']}", flush=True)
                     return record
@@ -229,6 +257,7 @@ async def copy_images(context, records):
                     if not response.ok or not mime.startswith("image/"):
                         raise RuntimeError(f"Invalid source image {response.status}: {url}")
                     body = await response.body()
+                    await response.dispose()
                     if len(body) < 100 or len(body) > 25000000:
                         raise RuntimeError(f"Unexpected image size: {url}")
                     digest = hashlib.sha256(body).hexdigest()
@@ -295,6 +324,8 @@ async def main():
             if len(listing) < 1000 or set(listing) != set(records_by_id):
                 raise RuntimeError("The browser source checkpoint is not yet complete; refusing a partial import")
             records = [records_by_id[i] for i in sorted(listing, key=int, reverse=True)]
+            for record in records:
+                record["vintage"] = vintage(record["ko"])
             print(f"Loaded {len(records)} complete official product pages collected in the browser", flush=True)
         else:
             listing = await collect_listing(context)

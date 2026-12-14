@@ -49,6 +49,9 @@ for (const wine of source) {
     }
   }
   assert.ok(!html.includes('Wine Not Found'), `Unresolvable official product ${wine.id}`);
+  const imageUrl = new URL(wine.image || wine.images[0], 'https://vinv-kr.github.io/concept-1/assets/');
+  assert.ok(html.includes(`src="${imageUrl.href}"`), `Wrong main image URL ${wine.id}`);
+  if (wine.image) assert.equal(imageUrl.pathname, '/' + wine.images[0], `Incorrect image path ${wine.id}`);
 }
 assert.ok(render(source[0], 'legacy-fixture').includes(escape(source[0].ko)), 'Legacy ID resolution failed');
 assert.ok(render(source[0], 'missing-fixture').includes('Wine Not Found'), 'Missing wine handling failed');
