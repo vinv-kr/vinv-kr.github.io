@@ -13,6 +13,12 @@ const renderer = new vm.Script(fs.readFileSync(path.join(root, 'concept-1/app.js
 const escape = value => String(value).replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
+const correctedImagePaths = new Map([
+  ['745', '../../media/wine-archive/X-0245.webp'],
+  ['746', '../../media/wine-archive/PPT-0135.webp'],
+  ['747', '../../media/wine-archive/X-0241.webp'],
+  ['1203', '../../media/wine-archive/PPT-0467.webp'],
+]);
 
 function render(wine, requestedId = wine.id) {
   const detail = { innerHTML: '', closest: () => ({}) };
@@ -49,9 +55,11 @@ for (const wine of source) {
     }
   }
   assert.ok(!html.includes('Wine Not Found'), `Unresolvable official product ${wine.id}`);
-  const imageUrl = new URL(wine.image || wine.images[0], 'https://vinv-kr.github.io/concept-1/assets/');
+  const correction = correctedImagePaths.get(String(wine.id));
+  const imageUrl = new URL(correction || wine.image || wine.images[0], 'https://vinv-kr.github.io/concept-1/assets/');
   assert.ok(html.includes(`src="${imageUrl.href}"`), `Wrong main image URL ${wine.id}`);
-  if (wine.image) assert.equal(imageUrl.pathname, '/' + wine.images[0], `Incorrect image path ${wine.id}`);
+  if (correction) assert.ok(fs.existsSync(path.join(root, imageUrl.pathname)), `Missing corrected photograph ${wine.id}`);
+  else if (wine.image) assert.equal(imageUrl.pathname, '/' + wine.images[0], `Incorrect image path ${wine.id}`);
 }
 assert.ok(render(source[0], 'legacy-fixture').includes(escape(source[0].ko)), 'Legacy ID resolution failed');
 assert.ok(render(source[0], 'missing-fixture').includes('Wine Not Found'), 'Missing wine handling failed');
