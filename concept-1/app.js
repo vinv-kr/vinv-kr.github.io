@@ -77,7 +77,9 @@ if (catalog) {
   const cardFrames = typeof wineCardFrames === 'undefined' ? null : wineCardFrames;
   const perPage = 12;
   const fromHome = Boolean(catalog.id);
-  const availableWines = selection ? selection.ids.map(findWine).filter(Boolean) : wines;
+  const homeWines = fromHome && typeof legacyWineEntries !== 'undefined'
+    ? Array.from(legacyWineEntries.keys()).map(findWine).filter(Boolean) : wines;
+  const availableWines = selection ? selection.ids.map(findWine).filter(Boolean) : homeWines;
   let query = search ? params.get('q')?.trim() ?? '' : '';
   const normalize = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
     .normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
