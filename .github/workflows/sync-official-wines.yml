@@ -5,8 +5,7 @@ on:
   push:
     branches: [sync-official-wines-20261214]
     paths:
-      - 'scripts/sync_official_wines.py'
-      - '.github/workflows/sync-official-wines.yml'
+      - 'official-source-raw.json'
 
 concurrency:
   group: official-wine-mirror
@@ -33,6 +32,8 @@ jobs:
         run: python scripts/sync_official_wines.py
       - name: Validate complete import and original image hashes
         run: python scripts/validate_official_wines.py
+      - name: Verify every field and paragraph in the actual detail renderer
+        run: node scripts/test-wine-renderer.mjs
       - name: Commit validated catalogue on the working branch
         run: |
           git config user.name 'github-actions[bot]'
