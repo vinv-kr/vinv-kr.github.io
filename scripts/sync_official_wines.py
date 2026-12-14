@@ -137,13 +137,26 @@ async def collect_listing(browser):
     page = await browser.new_page()
     url, number, records = SOURCE, 1, {}
     while True:
-        await page.goto(url, wait_until="domcontentloaded", timeout=60000)
-        await page.locator('a[href*="idx="]').first.wait_for(state="attached", timeout=20000)
-        data = await page.evaluate(LISTING)
-        if not data["items"]:
-            raise RuntimeError(f"Empty listing page {number}")
+        for attempt in range(5):
+            response = None
+            try:
+                response = await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                await page.locator('a[href*="idx="]').first.wait_for(state="attached", timeout=20000)
+                data = await page.evaluate(LISTING)
+                if not data["items"]:
+                    raise RuntimeError(f"Empty listing page {number}")
+                break
+            except Exception:
+                print(f"Listing retry {number}/{attempt + 1}; status={response.status if response else '?'}; "
+                      f"title={await page.title()}", flush=True)
+                if attempt == 4:
+                    CACHE.mkdir(parents=True, exist_ok=True)
+                    (CACHE / f"listing-error-{number}.html").write_text(await page.content())
+                    raise
+                await asyncio.sleep(2 * (attempt + 1))
         for item in data["items"]:
             records[source_id(item["url"])] = item
+        write_json(CACHE / "listing-progress.json", records)
         print(f"Listing {number}: {len(records)} unique products", flush=True)
         following = [p for p in data["pages"] if p["text"] == str(number + 1)]
         if not following:
@@ -152,6 +165,7 @@ async def collect_listing(browser):
         if not following:
             break
         url, number = following[0]["url"], number + 1
+        await asyncio.sleep(0.25)
         if number > 250:
             raise RuntimeError("Unexpected pagination loop")
     await page.close()
