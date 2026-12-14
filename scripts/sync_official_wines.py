@@ -287,9 +287,19 @@ async def main():
         browser = await playwright.chromium.launch()
         context = await browser.new_context(locale="ko-KR", viewport={"width": 1440, "height": 1000})
         await context.route(re.compile(r"google-analytics|googletagmanager|facebook\.net|doubleclick"), lambda route: route.abort())
-        listing = await collect_listing(context)
-        write_json(CACHE / "listing.json", listing)
-        records = await collect_details(context, listing)
+        raw_path = ROOT / "official-source-raw.json"
+        if raw_path.exists():
+            raw = json.loads(raw_path.read_text())
+            listing = raw["listing"]
+            records_by_id = {w["id"]: w for w in raw["records"]}
+            if len(listing) < 1000 or set(listing) != set(records_by_id):
+                raise RuntimeError("The browser source checkpoint is not yet complete; refusing a partial import")
+            records = [records_by_id[i] for i in sorted(listing, key=int, reverse=True)]
+            print(f"Loaded {len(records)} complete official product pages collected in the browser", flush=True)
+        else:
+            listing = await collect_listing(context)
+            write_json(CACHE / "listing.json", listing)
+            records = await collect_details(context, listing)
         assets = await copy_images(context, records)
         publish(records, assets, listing)
         await browser.close()
